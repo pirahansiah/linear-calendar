@@ -758,16 +758,19 @@ window.lcBack = function(){
 };
 
 /* ---------- boot ---------- */
-window.__LC_VER='lc-v9';
+window.__LC_VER='lc-v10';
 function checkForUpdate(){
   try{
-    fetch('sw.js',{cache:'no-store'}).then(function(r){ return r.text(); }).then(function(t){
+    fetch('sw.js?t='+Date.now(),{cache:'no-store'}).then(function(r){ return r.text(); }).then(function(t){
       var m=t.match(/CACHE='([^']+)'/);
       if(m && m[1]!==window.__LC_VER) location.reload();
     }).catch(function(){});
   }catch(e){}
 }
 document.addEventListener('visibilitychange', function(){ if(!document.hidden) checkForUpdate(); });
+window.addEventListener('focus', checkForUpdate);
+window.addEventListener('pageshow', checkForUpdate);
+setInterval(function(){ if(!document.hidden) checkForUpdate(); }, 90000);
 if('serviceWorker' in navigator && location.protocol==='https:' && !(window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.lc)){
   window.addEventListener('load', function(){ navigator.serviceWorker.register('sw.js').catch(function(){}); });
 }

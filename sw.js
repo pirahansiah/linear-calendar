@@ -1,4 +1,4 @@
-var CACHE='lc-v9';
+var CACHE='lc-v10';
 var ASSETS=['./','./index.html','./manifest.webmanifest','./icon-192.png','./icon-512.png','./apple-touch-icon.png'];
 self.addEventListener('install',function(e){
   e.waitUntil(caches.open(CACHE).then(function(c){return c.addAll(ASSETS);}).then(function(){return self.skipWaiting();}));
@@ -8,6 +8,8 @@ self.addEventListener('activate',function(e){
 });
 self.addEventListener('fetch',function(e){
   if(e.request.method!=='GET') return;
+  // never intercept the version check or the worker script itself: must always hit the network
+  if(e.request.url.indexOf('sw.js')!==-1) return;
   // Navigations: network first so a new version shows up on the next launch; cache fallback when offline.
   if(e.request.mode==='navigate'){
     e.respondWith(fetch(e.request).then(function(resp){
