@@ -39,6 +39,10 @@ body{
   transform:scale(0.9);transform-origin:0 0;
   padding:calc(env(safe-area-inset-top, 0px) / 0.9) calc(env(safe-area-inset-right, 0px) / 0.9) calc(env(safe-area-inset-bottom, 0px) / 0.9) calc(env(safe-area-inset-left, 0px) / 0.9);
 }
+/* Home Screen web app: the status bar overlays the page; keep the header clear of it */
+@media (display-mode: standalone){
+  body{ padding-top:max(31px, calc(env(safe-area-inset-top, 0px) / 0.9)); padding-bottom:max(10px, calc(env(safe-area-inset-bottom, 0px) / 0.9)); }
+}
 button{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:7px 11px;cursor:pointer;white-space:nowrap}
 button:active{background:var(--soft)}
 button:focus-visible,textarea:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
