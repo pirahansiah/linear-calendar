@@ -530,7 +530,7 @@ function openStats(){
 
 /* ---------- export / import ---------- */
 function colorName(hex){ for(var i=0;i<COLORS.length;i++) if(COLORS[i].c===hex) return COLORS[i].n; return hex; }
-function toMarkdown(y){
+function toMarkdownDoc(y){
   var yd=Y(y), out=[];
   out.push('# '+y+' \u2014 Year Map','');
   if(yd.note) out.push('> '+yd.note.replace(/\n/g,'\n> '),'');
@@ -553,6 +553,21 @@ function toMarkdown(y){
   if(!count) out.push('_No marked days yet._','');
   return out.join('\n');
 }
+function mdHasData(yd){
+  if(!yd) return false;
+  if(yd.note && String(yd.note).trim()) return true;
+  for(var k in (yd.marks||{})){
+    var its=dayItems(yd.marks[k]);
+    for(var i=0;i<its.length;i++) if((its[i].c) || (its[i].n && String(its[i].n).trim())) return true;
+  }
+  return false;
+}
+function toMarkdown(){
+  var ys=[], keys=Object.keys(S.years||{}).sort();
+  keys.forEach(function(k){ if(mdHasData(S.years[k])) ys.push(+k); });
+  if(!ys.length) ys=[state.year];
+  return ys.map(function(y){ return toMarkdownDoc(y); }).join('\n');
+}
 
 /* parse-start */
 function parseImport(text){
@@ -563,7 +578,7 @@ function parseImport(text){
     if(!o || typeof o!=='object' || typeof o.years!=='object') throw new Error('bad json');
     return {type:'json', data:o};
   }
-  return {type:'md', data:parseMarkdown(t)};
+  return {type:'md', data:parseMarkdownDocs(t)};
 }
 function parseMarkdown(text){
   var lines=String(text||'').replace(/\r/g,'').split('\n');
@@ -593,6 +608,18 @@ function parseMarkdown(text){
   });
   if(!year) throw new Error('no year heading');
   return {year:year, note:noteLines.join('\n'), marks:marks};
+}
+function parseMarkdownDocs(text){
+  var t=String(text||'').replace(/\r/g,'');
+  var parts=t.split(/^(?=\s*#\s+(?:Year\s*Map\s*)?\d{4}\b)/im);
+  var out=[];
+  parts.forEach(function(p){
+    if(!p.trim()) return;
+    if(!/^\s*#\s+(?:Year\s*Map\s*)?\d{4}\b/im.test(p)) return;
+    out.push(parseMarkdown(p));
+  });
+  if(!out.length) throw new Error('no year heading');
+  return out;
 }
 /* parse-end */
 
@@ -633,7 +660,7 @@ function openExport(tab){
   var y=state.year;
   var content = exportTab==='json' ? JSON.stringify(S,null,2)
               : exportTab==='import' ? ''
-              : toMarkdown(y);
+              : toMarkdown();
   var html='<div class="ph"><div class="ttl"><h2>Export &amp; import</h2><div class="sub">Your data lives only on this tablet</div></div>'+
     '<button class="x" aria-label="Close">&#10005;</button></div><div class="pb">'+
     '<div class="tabs"><button data-t="md" class="'+(exportTab==='md'?'on':'')+'">Markdown</button>'+
@@ -641,7 +668,7 @@ function openExport(tab){
     '<button data-t="import" class="'+(exportTab==='import'?'on':'')+'">Import</button></div>';
   if(exportTab==='import'){
     html+='<textarea id="expta" class="exptext" placeholder="Paste a .md year map or a JSON backup here, or choose a file"></textarea></div>'+
-      '<div class="pf"><button id="pickbtn">Choose file</button><button id="impbtn">Import</button><input id="impfile" type="file" accept=".md,.markdown,.json,.txt,text/markdown,text/plain,application/json" style="display:none"><div class="sp"></div><span class="msg" id="emsg">.md replaces that year \u00b7 JSON replaces all</span></div>';
+      '<div class="pf"><button id="pickbtn">Choose file</button><button id="impbtn">Import</button><input id="impfile" type="file" accept=".md,.markdown,.json,.txt,text/markdown,text/plain,application/json" style="display:none"><div class="sp"></div><span class="msg" id="emsg">.md replaces the year(s) it lists \u00b7 JSON replaces all</span></div>';
   } else {
     html+='<textarea id="expta" class="exptext" readonly>'+esc(content)+'</textarea></div>'+
       '<div class="pf"><button id="copybtn">Copy</button><button id="savebtn">'+(exportTab==='json'?'Download .json':'Download .md')+'</button><div class="sp"></div><span class="msg" id="emsg"></span></div>';
@@ -669,11 +696,16 @@ function openExport(tab){
           S={years:p.data.years||{}, theme:p.data.theme||S.theme, orient:p.data.orient||S.orient};
           save(); applyTheme(); layout(); paint(); closePanel(); toast('Backup loaded');
         } else {
-          var md=p.data, yd=Y(md.year);
-          yd.marks=md.marks;
-          if(md.note) yd.note=md.note;
-          state.year=md.year;
-          save(); paint(); closePanel(); toast('Imported '+md.year+' from Markdown');
+          var docs=p.data, lastYear=null;
+          docs.forEach(function(md){
+            var yd=Y(md.year);
+            yd.marks=md.marks;
+            if(md.note) yd.note=md.note;
+            lastYear=md.year;
+          });
+          if(lastYear){ state.year=lastYear; }
+          save(); paint(); closePanel();
+          toast('Imported '+docs.map(function(d){return d.year;}).join(', ')+' from Markdown');
         }
       }catch(e){ toast('Not a valid .md year map or JSON backup'); }
     });
@@ -687,7 +719,7 @@ function openExport(tab){
     else toast('Select and copy manually');
   });
   document.getElementById('savebtn').addEventListener('click', function(){
-    var name = exportTab==='json' ? ('linear-calendar-'+y+'.backup.json') : ('year-map-'+y+'.md');
+    var name = exportTab==='json' ? ('linear-calendar-'+y+'.backup.json') : ('year-map.md');
     var mime = exportTab==='json' ? 'application/json' : 'text/markdown';
     var how=saveContent(name, ta.value, mime);
     if(how==='native'){ msg.textContent='Saved'; toast('Saved to Download/LinearCalendar/'+name); }
@@ -726,7 +758,7 @@ window.lcBack = function(){
 };
 
 /* ---------- boot ---------- */
-window.__LC_VER='lc-v8';
+window.__LC_VER='lc-v9';
 function checkForUpdate(){
   try{
     fetch('sw.js',{cache:'no-store'}).then(function(r){ return r.text(); }).then(function(t){
