@@ -31,17 +31,17 @@ html[data-theme="dark"]{
 html,body{height:100%;margin:0;overflow:hidden}
 body{
   display:flex;flex-direction:column;background:var(--bg);color:var(--ink);
-  font-family:system-ui,-apple-system,"Roboto","Noto Sans",sans-serif;font-size:14px;line-height:1.3;
+  font-family:system-ui,-apple-system,"Roboto","Noto Sans",sans-serif;font-size:15px;line-height:1.3;
   user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;
   /* 90% scale so the full year and every menu fit; the box is sized 1/0.9 first so it still fills the display */
   position:fixed;left:0;top:0;margin:0;
-  width:calc(100% / 0.9);height:calc(100% / 0.9);
-  transform:scale(0.9);transform-origin:0 0;
-  padding:calc(env(safe-area-inset-top, 0px) / 0.9) calc(env(safe-area-inset-right, 0px) / 0.9) calc(env(safe-area-inset-bottom, 0px) / 0.9) calc(env(safe-area-inset-left, 0px) / 0.9);
+  width:calc(100% / 0.87);height:calc(100% / 0.87);
+  transform:scale(0.87);transform-origin:0 0;
+  padding:calc(env(safe-area-inset-top, 0px) / 0.87) calc(env(safe-area-inset-right, 0px) / 0.87) calc(env(safe-area-inset-bottom, 0px) / 0.87) calc(env(safe-area-inset-left, 0px) / 0.87);
 }
 /* Home Screen web app: the status bar overlays the page; keep the header clear of it */
 @media (display-mode: standalone){
-  body{ padding-top:max(31px, calc(env(safe-area-inset-top, 0px) / 0.9)); padding-bottom:max(10px, calc(env(safe-area-inset-bottom, 0px) / 0.9)); }
+  body{ padding-top:max(33px, calc(env(safe-area-inset-top, 0px) / 0.87)); padding-bottom:max(30px, calc(env(safe-area-inset-bottom, 0px) / 0.87)); }
 }
 button{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:7px 11px;cursor:pointer;white-space:nowrap}
 button:active{background:var(--soft)}
@@ -50,16 +50,16 @@ button:focus-visible,textarea:focus-visible{outline:2px solid var(--accent);outl
 
 header{flex:0 0 auto;display:flex;align-items:center;gap:6px;padding:6px 10px;border-bottom:1px solid var(--line)}
 header .sp{flex:1 1 auto}
-#ylab{font-size:19px;font-weight:700;min-width:58px;text-align:center;letter-spacing:.01em}
+#ylab{font-size:20px;font-weight:700;min-width:60px;text-align:center;letter-spacing:.01em}
 #todayBtn{font-weight:600}
 #orientBtn{font-size:16px;padding:6px 10px}
 
 #grid{flex:1 1 auto;min-height:0;display:grid;gap:2px;padding:5px 8px 8px}
 #grid.h{grid-template-columns:26px repeat(12,minmax(0,1fr));grid-template-rows:20px repeat(31,minmax(0,1fr))}
 #grid.v{grid-template-columns:40px repeat(31,minmax(0,1fr));grid-template-rows:20px repeat(12,minmax(0,1fr))}
-.mlabel{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);display:flex;align-items:center;justify-content:center;overflow:hidden}
-#grid.v .mlabel{justify-content:flex-start;padding-left:3px;font-size:11px}
-.dlabel{font-size:10px;color:var(--faint);display:flex;align-items:center;justify-content:center;font-variant-numeric:tabular-nums}
+.mlabel{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);display:flex;align-items:center;justify-content:center;overflow:hidden}
+#grid.v .mlabel{justify-content:flex-start;padding-left:3px;font-size:12px}
+.dlabel{font-size:11px;color:var(--faint);display:flex;align-items:center;justify-content:center;font-variant-numeric:tabular-nums}
 .cell{position:relative;padding:0;border:0;border-radius:4px;background:var(--cell);min-width:0;min-height:0;transition:transform .06s}
 .cell:active{transform:scale(.93)}
 .cell.weekend{background:var(--weekend)}
@@ -113,7 +113,7 @@ textarea{width:100%;resize:none;background:var(--bg);color:var(--ink);border:1px
 #grid[hidden],#monthView[hidden]{display:none}
 #monthView{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;padding:2px 8px 8px}
 .mhead{display:flex;align-items:center;gap:8px;padding:2px 0 6px}
-#mTitle{font-size:17px;font-weight:700;min-width:150px;text-align:center}
+#mTitle{font-size:18px;font-weight:700;min-width:150px;text-align:center}
 .mwd{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;padding-bottom:4px}
 .mwd div{text-align:center;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
 #mdays{flex:1 1 auto;min-height:0;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));grid-auto-rows:minmax(0,1fr);gap:3px}
@@ -121,8 +121,8 @@ textarea{width:100%;resize:none;background:var(--bg);color:var(--ink);border:1px
 .mcell.weekend{background:var(--weekend)}
 .mcell.today{outline:2px solid var(--accent);outline-offset:1px}
 .mcell.void{visibility:hidden;pointer-events:none}
-.mcell .dn{font-size:16px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.1;flex:0 0 auto}
-.mcell .mnote{display:flex;align-items:center;gap:5px;font-size:12.5px;line-height:1.3;min-height:0;flex:0 0 auto}
+.mcell .dn{font-size:17px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.1;flex:0 0 auto}
+.mcell .mnote{display:flex;align-items:center;gap:5px;font-size:13.5px;line-height:1.3;min-height:0;flex:0 0 auto}
 .mcell .mnote i{flex:0 0 auto;width:11px;height:11px;border-radius:3px;display:inline-block}
 .mcell .mnote span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mlabel{cursor:pointer}
@@ -714,6 +714,16 @@ window.lcBack = function(){
 };
 
 /* ---------- boot ---------- */
+window.__LC_VER='lc-v5';
+function checkForUpdate(){
+  try{
+    fetch('sw.js',{cache:'no-store'}).then(function(r){ return r.text(); }).then(function(t){
+      var m=t.match(/CACHE='([^']+)'/);
+      if(m && m[1]!==window.__LC_VER) location.reload();
+    }).catch(function(){});
+  }catch(e){}
+}
+document.addEventListener('visibilitychange', function(){ if(!document.hidden) checkForUpdate(); });
 if('serviceWorker' in navigator && location.protocol==='https:' && !(window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.lc)){
   window.addEventListener('load', function(){ navigator.serviceWorker.register('sw.js').catch(function(){}); });
 }
