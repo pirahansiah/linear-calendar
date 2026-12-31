@@ -104,6 +104,34 @@ textarea{width:100%;resize:none;background:var(--bg);color:var(--ink);border:1px
 .sec{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:14px 0 4px}
 .toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:9px 16px;border-radius:20px;font-size:13px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:30}
 .toast.on{opacity:.96}
+
+/* ---------- month view ---------- */
+#grid[hidden],#monthView[hidden]{display:none}
+#monthView{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;padding:2px 8px 8px}
+.mhead{display:flex;align-items:center;gap:8px;padding:2px 0 6px}
+#mTitle{font-size:17px;font-weight:700;min-width:150px;text-align:center}
+.mwd{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;padding-bottom:4px}
+.mwd div{text-align:center;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+#mdays{flex:1 1 auto;min-height:0;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));grid-auto-rows:minmax(0,1fr);gap:3px}
+.mcell{position:relative;display:flex;flex-direction:column;align-items:stretch;gap:2px;border:1px solid var(--line);border-radius:8px;background:var(--cell);padding:4px 6px;overflow:hidden;text-align:left;min-height:0;white-space:normal;cursor:pointer}
+.mcell.weekend{background:var(--weekend)}
+.mcell.today{outline:2px solid var(--accent);outline-offset:1px}
+.mcell.void{visibility:hidden;pointer-events:none}
+.mcell .dn{font-size:16px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.1;flex:0 0 auto}
+.mcell .mnote{display:flex;align-items:center;gap:5px;font-size:12.5px;line-height:1.3;min-height:0;flex:0 0 auto}
+.mcell .mnote i{flex:0 0 auto;width:11px;height:11px;border-radius:3px;display:inline-block}
+.mcell .mnote span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mlabel{cursor:pointer}
+
+/* ---------- multi-entry day sheet ---------- */
+.entry{border:1px solid var(--line);border-radius:10px;padding:8px;margin-bottom:8px;background:var(--soft)}
+.entry .erow{display:flex;align-items:center;gap:6px;margin-bottom:6px}
+.entry .esw{display:flex;flex-wrap:wrap;gap:6px;flex:1 1 auto}
+.sw.sm{width:26px;height:26px}
+.sw.sm.none::after{left:4px;right:4px}
+.entry textarea{height:56px;background:var(--bg)}
+.entry .ex{margin-left:auto;border:0;background:transparent;color:var(--muted);font-size:15px;padding:2px 6px}
+#addEntry{margin-bottom:4px}
 </style>
 </head>
 <body>
@@ -120,6 +148,17 @@ textarea{width:100%;resize:none;background:var(--bg);color:var(--ink);border:1px
   <button id="themeBtn" title="Theme" aria-label="Theme">&#9682;</button>
 </header>
 <main id="grid" class="h"></main>
+<main id="monthView" hidden>
+  <div class="mhead">
+    <button id="mPrev" aria-label="Previous month">&#8249;</button>
+    <div id="mTitle" class="num"></div>
+    <button id="mNext" aria-label="Next month">&#8250;</button>
+    <div class="sp"></div>
+    <button id="mBack">Year view</button>
+  </div>
+  <div class="mwd"><div>Mon</div><div>Tue</div><div>Wed</div><div>Thu</div><div>Fri</div><div>Sat</div><div>Sun</div></div>
+  <div id="mdays"></div>
+</main>
 <div id="scrim" class="scrim" hidden><div id="panel" class="panel"></div></div>
 <div id="toast" class="toast"></div>
 
@@ -136,7 +175,23 @@ var DAYS=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'
 var THEMES=['light','paper','dark'];
 
 /* ---------- storage ---------- */
-function norm(o){ o.years=o.years||{}; o.theme=o.theme||'light'; o.orient=o.orient||'h'; return o; }
+function normMark(mk){
+  if(!mk) return mk;
+  if(!mk.items){ var it=[]; if(mk.c||mk.n) it.push({c:mk.c||'',n:mk.n||''}); return {items:it}; }
+  return mk;
+}
+function norm(o){
+  o.years=o.years||{}; o.theme=o.theme||'light'; o.orient=o.orient||'h';
+  for(var yy in o.years){
+    var yd=o.years[yy]||{}; yd.note=yd.note||''; yd.marks=yd.marks||{};
+    for(var kk in yd.marks){
+      var nm=normMark(yd.marks[kk]);
+      if(nm && nm.items && nm.items.length) yd.marks[kk]=nm; else delete yd.marks[kk];
+    }
+    o.years[yy]=yd;
+  }
+  return o;
+}
 function nativeSend(obj){
   try{ if(window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.lc) window.webkit.messageHandlers.lc.postMessage(obj); }catch(e){}
 }
@@ -152,6 +207,24 @@ function save(){
   nativeSend({cmd:'store', data:j});
 }
 function Y(y){ if(!S.years[y]) S.years[y]={note:'',marks:{}}; if(!S.years[y].marks) S.years[y].marks={}; return S.years[y]; }
+function dayItems(mk){
+  if(!mk) return [];
+  if(mk.items) return mk.items;
+  var it=[]; if(mk.c||mk.n) it.push({c:mk.c||'',n:mk.n||''}); return it;
+}
+function dayColors(mk){
+  var out=[], seen={};
+  dayItems(mk).forEach(function(it){ if(it.c && !seen[it.c]){ seen[it.c]=1; out.push(it.c); } });
+  return out;
+}
+function dayHasNote(mk){ return dayItems(mk).some(function(it){ return !!(it.n && it.n.trim()); }); }
+function cellBg(cols){
+  if(!cols.length) return '';
+  if(cols.length===1) return cols[0];
+  var parts=[];
+  for(var i=0;i<cols.length;i++){ parts.push(cols[i]+' '+Math.round(i*100/cols.length)+'% '+Math.round((i+1)*100/cols.length)+'%'); }
+  return 'linear-gradient(135deg,'+parts.join(',')+')';
+}
 
 /* ---------- dates ---------- */
 function pad(n){ return n<10?'0'+n:''+n; }
@@ -164,7 +237,7 @@ function todayStr(){ var t=new Date(); return {y:t.getFullYear(),m:t.getMonth()+
 var NOW=todayStr();
 var START_YEAR = (NOW.m===12) ? NOW.y+1 : NOW.y;
 
-var state={year:START_YEAR};
+var state={year:START_YEAR, view:'year', month:1};
 
 /* ---------- theme ---------- */
 function applyTheme(){ document.documentElement.setAttribute('data-theme', S.theme); }
@@ -176,7 +249,8 @@ var monthLabels=[], dayLabels=[], cells={};
 function buildGrid(){
   grid.innerHTML=''; monthLabels=[]; dayLabels=[]; cells={};
   for(var m=1;m<=12;m++){
-    var ml=document.createElement('div'); ml.className='mlabel'; ml.textContent=MONTHS[m-1].slice(0,3); ml.dataset.m=m;
+    var ml=document.createElement('div'); ml.className='mlabel'; ml.textContent=MONTHS[m-1].slice(0,3); ml.dataset.m=m; ml.title='Open month view';
+    (function(mm){ ml.addEventListener('click', function(){ openMonth(mm); }); })(m);
     grid.appendChild(ml); monthLabels.push(ml);
   }
   for(var d=1;d<=31;d++){
@@ -222,18 +296,20 @@ function paint(){
     var n=dim(y,m);
     for(var d=1;d<=31;d++){
       var c=cells[m+'-'+d];
-      if(d>n){ c.classList.add('void'); c.style.backgroundColor=''; c.classList.remove('hasnote','today','weekend');
+      if(d>n){ c.classList.add('void'); c.style.background=''; c.classList.remove('hasnote','today','weekend');
         c.removeAttribute('aria-label'); continue; }
       c.classList.remove('void');
       var key=ds(y,m,d), mk=yd.marks[key];
       var day=wd(y,m,d);
       c.classList.toggle('weekend', day===0||day===6);
       c.classList.toggle('today', y===NOW.y && m===NOW.m && d===NOW.d);
-      c.classList.toggle('hasnote', !!(mk && mk.n));
-      c.style.backgroundColor = (mk && mk.c) ? mk.c : '';
-      c.setAttribute('aria-label', DAYS[day]+', '+MONTHS[m-1]+' '+d+', '+y + (mk&&mk.n?' — '+mk.n:''));
+      c.classList.toggle('hasnote', dayHasNote(mk));
+      c.style.background = cellBg(dayColors(mk));
+      var desc = dayItems(mk).map(function(it){ return (it.c? '['+colorName(it.c)+'] ':'')+(it.n||''); }).filter(function(x){ return x.trim(); }).join(' \u00b7 ');
+      c.setAttribute('aria-label', DAYS[day]+', '+MONTHS[m-1]+' '+d+', '+y + (desc?' \u2014 '+desc:''));
     }
   }
+  if(state.view==='month') paintMonth();
 }
 
 function repaint(){ paint(); }
@@ -256,56 +332,122 @@ function toast(msg){
 }
 function esc(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 
-/* ---------- day sheet ---------- */
+/* ---------- day sheet (multi-entry) ---------- */
 var saveT=null, saveMsg=null;
 function openDay(m,d){
   var y=state.year;
   if(d>dim(y,m)) return;
-  var key=ds(y,m,d), yd=Y(y), mk=yd.marks[key]||{c:'',n:''};
-  var day=wd(y,m,d), total=isLeap(y)?366:365, dn=doy(y,m,d);
-  var wk=Math.ceil(dn/7);
-  var sw='<button class="sw none'+(mk.c?'':' sel')+'" data-c="" title="No color" aria-label="No color"></button>';
-  COLORS.forEach(function(col){
-    sw+='<button class="sw'+(mk.c===col.c?' sel':'')+'" data-c="'+col.c+'" style="background:'+col.c+'" title="'+col.n+'" aria-label="'+col.n+'"></button>';
-  });
+  var key=ds(y,m,d), yd=Y(y);
+  var day=wd(y,m,d), total=isLeap(y)?366:365, dn=doy(y,m,d), wk=Math.ceil(dn/7);
+  var entries=dayItems(yd.marks[key]).map(function(it){ return {c:it.c||'', n:it.n||''}; });
+  if(!entries.length) entries.push({c:'', n:''});
   openPanel(
     '<div class="ph"><div class="ttl"><h2>'+DAYS[day]+', '+MONTHS[m-1]+' '+d+', '+y+'</h2>'+
     '<div class="sub num">Day '+dn+' of '+total+' &middot; Week '+wk+'</div></div>'+
     '<button class="x" aria-label="Close">&#10005;</button></div>'+
-    '<div class="pb"><div class="swatches">'+sw+'</div>'+
-    '<textarea id="dnote" placeholder="Notes for this day\u2026">'+esc(mk.n||'')+'</textarea></div>'+
+    '<div class="pb" id="dbody"></div>'+
     '<div class="pf"><button id="dclear">Clear day</button><div class="sp"></div><span class="msg" id="smsg"></span></div>'
   );
   saveMsg=document.getElementById('smsg');
-  panel.querySelectorAll('.sw').forEach(function(b){
-    b.addEventListener('click', function(){
-      var c=b.dataset.c||'';
-      var cur=Y(y).marks[key]||{c:'',n:''};
-      if(c) cur.c=c; else cur.c='';
-      if(!cur.c && !cur.n) delete Y(y).marks[key]; else Y(y).marks[key]=cur;
-      save(); paint();
-      panel.querySelectorAll('.sw').forEach(function(x){ x.classList.remove('sel'); });
-      b.classList.add('sel');
-      saveMsg.textContent='Saved';
+  var body=document.getElementById('dbody');
+
+  function commit(){
+    var out=[];
+    entries.forEach(function(e){ var nn=(e.n||'').trim(); if(e.c||nn) out.push({c:e.c||'', n:nn}); });
+    if(out.length) yd.marks[key]={items:out}; else delete yd.marks[key];
+    save(); paint();
+  }
+
+  function drawEntries(focusLast){
+    body.innerHTML='';
+    entries.forEach(function(e, idx){
+      var wrap=document.createElement('div'); wrap.className='entry';
+      var sw='<button class="sw sm none'+(e.c?'':' sel')+'" data-c="" title="No colour" aria-label="No colour"></button>';
+      COLORS.forEach(function(col){
+        sw+='<button class="sw sm'+(e.c===col.c?' sel':'')+'" data-c="'+col.c+'" style="background:'+col.c+'" title="'+col.n+'" aria-label="'+col.n+'"></button>';
+      });
+      wrap.innerHTML='<div class="erow"><div class="esw">'+sw+'</div><button class="ex" aria-label="Remove entry">&#10005;</button></div>'+
+        '<textarea class="enote" placeholder="Note for this entry\u2026"></textarea>';
+      var ta=wrap.querySelector('.enote'); ta.value=e.n||'';
+      wrap.querySelectorAll('.sw').forEach(function(btn){
+        btn.addEventListener('click', function(){
+          e.c=btn.dataset.c||'';
+          wrap.querySelectorAll('.sw').forEach(function(x){ x.classList.remove('sel'); });
+          btn.classList.add('sel');
+          saveMsg.textContent='Saved';
+          commit();
+        });
+      });
+      ta.addEventListener('input', function(){
+        e.n=ta.value; saveMsg.textContent='\u2026';
+        clearTimeout(saveT);
+        saveT=setTimeout(function(){ commit(); saveMsg.textContent='Saved'; }, 350);
+      });
+      wrap.querySelector('.ex').addEventListener('click', function(){
+        entries.splice(idx,1);
+        if(!entries.length) entries.push({c:'', n:''});
+        commit(); drawEntries(); saveMsg.textContent='Saved';
+      });
+      body.appendChild(wrap);
     });
-  });
-  var ta=document.getElementById('dnote');
-  ta.addEventListener('input', function(){
-    clearTimeout(saveT);
-    saveMsg.textContent='\u2026';
-    saveT=setTimeout(function(){
-      var cur=Y(y).marks[key]||{c:'',n:''};
-      var n=ta.value.trim();
-      if(n) cur.n=n; else cur.n='';
-      if(!cur.c && !cur.n) delete Y(y).marks[key]; else Y(y).marks[key]=cur;
-      save(); paint();
-      saveMsg.textContent='Saved';
-    }, 350);
-  });
+    var add=document.createElement('button'); add.id='addEntry'; add.type='button'; add.textContent='+ Add entry';
+    add.addEventListener('click', function(){ entries.push({c:'', n:''}); drawEntries(true); });
+    body.appendChild(add);
+    if(focusLast){
+      var tas=body.querySelectorAll('.enote');
+      if(tas.length){ var last=tas[tas.length-1]; last.focus(); }
+    }
+  }
+  drawEntries();
+
   document.getElementById('dclear').addEventListener('click', function(){
-    delete Y(y).marks[key]; save(); paint(); closePanel(); toast('Day cleared');
+    delete yd.marks[key]; entries=[{c:'',n:''}];
+    save(); paint(); closePanel(); toast('Day cleared');
   });
 }
+
+/* ---------- month view ---------- */
+function showView(){
+  var mv=(state.view==='month');
+  document.getElementById('grid').hidden=mv;
+  document.getElementById('monthView').hidden=!mv;
+  if(mv) paintMonth();
+}
+function openMonth(m){ state.month=Math.min(12,Math.max(1,m)); state.view='month'; showView(); }
+function closeMonth(){ state.view='year'; showView(); paint(); }
+function stepMonth(delta){
+  var m=state.month+delta, y=state.year;
+  if(m<1){ m=12; y--; } else if(m>12){ m=1; y++; }
+  state.month=m; state.year=y; repaint();
+}
+function paintMonth(){
+  var mv=document.getElementById('monthView'); if(!mv || mv.hidden) return;
+  var y=state.year, m=state.month, yd=Y(y);
+  document.getElementById('mTitle').textContent=MONTHS[m-1]+' '+y;
+  var first=wd(y,m,1), n=dim(y,m), startCol=(first+6)%7;
+  var total=Math.ceil((startCol+n)/7)*7;
+  var box=document.getElementById('mdays'); box.innerHTML='';
+  for(var i=0;i<total;i++){
+    var d=i-startCol+1;
+    var b=document.createElement('button'); b.type='button';
+    if(d<1 || d>n){ b.className='mcell void'; b.tabIndex=-1; b.disabled=true; box.appendChild(b); continue; }
+    b.className='mcell'; b.dataset.d=d;
+    var w=wd(y,m,d); if(w===0||w===6) b.classList.add('weekend');
+    if(y===NOW.y && m===NOW.m && d===NOW.d) b.classList.add('today');
+    var html='<div class="dn">'+d+'</div>';
+    dayItems(yd.marks[ds(y,m,d)]).forEach(function(it){
+      if(!it.c && !(it.n && it.n.trim())) return;
+      if(it.n) html+='<div class="mnote"><i style="background:'+(it.c||'transparent')+'"></i><span>'+esc(it.n.replace(/\s*\n\s*/g,' / '))+'</span></div>';
+      else html+='<div class="mnote"><i style="background:'+it.c+'"></i><span></span></div>';
+    });
+    b.innerHTML=html;
+    (function(dd){ b.addEventListener('click', function(){ openDay(m,dd); }); })(d);
+    box.appendChild(b);
+  }
+}
+document.getElementById('mPrev').addEventListener('click', function(){ stepMonth(-1); });
+document.getElementById('mNext').addEventListener('click', function(){ stepMonth(1); });
+document.getElementById('mBack').addEventListener('click', closeMonth);
 
 /* ---------- year note ---------- */
 function openYearNote(){
@@ -334,11 +476,15 @@ function openStats(){
     while(m<12 && i>doy(y,m,dim(y,m))) m++;
     var d=i-doy(y,m,1)+1;
     var mk=yd.marks[ds(y,m,d)];
-    if(mk){
+    if(mk && dayItems(mk).length){
       marked++;
-      if(mk.n) withNote++;
-      if(mk.c){ colored++; counts[mk.c]=(counts[mk.c]||0)+1; months[m]++; cur++; if(cur>best) best=cur; }
-      else cur=0;
+      if(dayHasNote(mk)) withNote++;
+      var cols=dayColors(mk);
+      if(cols.length){
+        colored++;
+        cols.forEach(function(cc){ counts[cc]=(counts[cc]||0)+1; });
+        months[m]++; cur++; if(cur>best) best=cur;
+      } else cur=0;
     } else cur=0;
   }
   var list=COLORS.filter(function(c){ return counts[c.c]; }).sort(function(a,b){ return counts[b.c]-counts[a.c]; });
@@ -378,10 +524,13 @@ function toMarkdown(y){
     for(var d=1;d<=n;d++){
       var mk=yd.marks[ds(y,m,d)];
       if(!mk) continue;
-      var line='- '+MONTHS[m-1]+' '+d+' ('+DAYS[wd(y,m,d)].slice(0,3)+')';
-      if(mk.c) line+=' ['+colorName(mk.c)+']';
-      if(mk.n) line+=' \u2014 '+mk.n.replace(/\n/g,' / ');
-      lines.push(line); count++;
+      dayItems(mk).forEach(function(it){
+        if(!it.c && !(it.n && it.n.trim())) return;
+        var line='- '+MONTHS[m-1]+' '+d+' ('+DAYS[wd(y,m,d)].slice(0,3)+')';
+        if(it.c) line+=' ['+colorName(it.c)+']';
+        if(it.n) line+=' \u2014 '+it.n.replace(/\n/g,' / ');
+        lines.push(line); count++;
+      });
     }
     if(lines.length){ out.push('## '+MONTHS[m-1],''); out=out.concat(lines); out.push(''); }
   }
@@ -420,7 +569,11 @@ function parseMarkdown(text){
     if(cm){ for(var j=0;j<COLORS.length;j++){ if(COLORS[j].n===cm[1].toLowerCase()) col=COLORS[j].c; } rest=rest.slice(cm[0].length); }
     var nm=rest.match(/^\s*[\u2014\u2013-]\s*([\s\S]*)$/);
     var note=nm?nm[1].trim():rest.trim();
-    if(col || note) marks[ds(year,mi,day)]={c:col, n:note};
+    if(col || note){
+      var dk=ds(year,mi,day);
+      if(!marks[dk]) marks[dk]={items:[]};
+      marks[dk].items.push({c:col, n:note});
+    }
   });
   if(!year) throw new Error('no year heading');
   return {year:year, note:noteLines.join('\n'), marks:marks};
@@ -532,7 +685,7 @@ function openExport(tab){
 document.getElementById('prevY').addEventListener('click', function(){ state.year--; repaint(); });
 document.getElementById('nextY').addEventListener('click', function(){ state.year++; repaint(); });
 document.getElementById('todayBtn').addEventListener('click', function(){
-  state.year=NOW.y; repaint();
+  state.year=NOW.y; if(state.view==='month') state.month=NOW.m; repaint();
   var c=cells[NOW.m+'-'+NOW.d];
   if(c){ c.classList.remove('flash'); void c.offsetWidth; c.classList.add('flash'); }
   toast(NOW.y+'-'+pad(NOW.m)+'-'+pad(NOW.d)+' \u00b7 '+DAYS[wd(NOW.y,NOW.m,NOW.d)]);
