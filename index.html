@@ -33,6 +33,11 @@ body{
   display:flex;flex-direction:column;background:var(--bg);color:var(--ink);
   font-family:system-ui,-apple-system,"Roboto","Noto Sans",sans-serif;font-size:14px;line-height:1.3;
   user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;
+  /* 90% scale so the full year and every menu fit; the box is sized 1/0.9 first so it still fills the display */
+  position:fixed;left:0;top:0;margin:0;
+  width:calc(100% / 0.9);height:calc(100% / 0.9);
+  transform:scale(0.9);transform-origin:0 0;
+  padding:calc(env(safe-area-inset-top, 0px) / 0.9) calc(env(safe-area-inset-right, 0px) / 0.9) calc(env(safe-area-inset-bottom, 0px) / 0.9) calc(env(safe-area-inset-left, 0px) / 0.9);
 }
 button{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:7px 11px;cursor:pointer;white-space:nowrap}
 button:active{background:var(--soft)}
@@ -383,6 +388,76 @@ function toMarkdown(y){
   if(!count) out.push('_No marked days yet._','');
   return out.join('\n');
 }
+
+/* parse-start */
+function parseImport(text){
+  var t=String(text==null?'':text).trim();
+  if(!t) throw new Error('empty');
+  if(t.charAt(0)==='{'){
+    var o=JSON.parse(t);
+    if(!o || typeof o!=='object' || typeof o.years!=='object') throw new Error('bad json');
+    return {type:'json', data:o};
+  }
+  return {type:'md', data:parseMarkdown(t)};
+}
+function parseMarkdown(text){
+  var lines=String(text||'').replace(/\r/g,'').split('\n');
+  var year=null, noteLines=[], marks={};
+  lines.forEach(function(line){
+    var s=line.replace(/\s+$/,'').replace(/^\s+/,'');
+    if(!s) return;
+    var h1=s.match(/^#\s+(?:Year\s*Map\s*)?(\d{4})\b/i);
+    if(h1){ if(!year) year=+h1[1]; return; }
+    if(s.charAt(0)==='>'){ noteLines.push(s.replace(/^>\s?/,'')); return; }
+    var m=s.match(/^[-*+]\s+([A-Za-z]{3,9})\s+(\d{1,2})(?:\s*\(([A-Za-z]{2,4})\))?\s*(.*)$/);
+    if(!m || !year) return;
+    var mi=0;
+    for(var i=0;i<MONTHS.length;i++){ if(MONTHS[i].toLowerCase().indexOf(m[1].toLowerCase().slice(0,3))===0){ mi=i+1; break; } }
+    if(!mi) return;
+    var day=+m[2]; if(day<1 || day>dim(year,mi)) return;
+    var rest=m[4]||'', col='';
+    var cm=rest.match(/^\[([A-Za-z]+)\]/);
+    if(cm){ for(var j=0;j<COLORS.length;j++){ if(COLORS[j].n===cm[1].toLowerCase()) col=COLORS[j].c; } rest=rest.slice(cm[0].length); }
+    var nm=rest.match(/^\s*[\u2014\u2013-]\s*([\s\S]*)$/);
+    var note=nm?nm[1].trim():rest.trim();
+    if(col || note) marks[ds(year,mi,day)]={c:col, n:note};
+  });
+  if(!year) throw new Error('no year heading');
+  return {year:year, note:noteLines.join('\n'), marks:marks};
+}
+/* parse-end */
+
+function isIOSWeb(){
+  return /iPad|iPhone|iPod/.test(navigator.userAgent||'') || (navigator.platform==='MacIntel' && navigator.maxTouchPoints>1);
+}
+function blobDownload(name, content, mime){
+  try{
+    var blob=new Blob([content],{type:mime||'text/plain;charset=utf-8'});
+    var url=URL.createObjectURL(blob);
+    var a=document.createElement('a'); a.href=url; a.download=name; a.style.display='none';
+    document.body.appendChild(a); a.click();
+    setTimeout(function(){ try{ URL.revokeObjectURL(url); a.remove(); }catch(e){} }, 4000);
+    return true;
+  }catch(e){ return false; }
+}
+/* 'native' | 'share' | 'download' | 'none' */
+function saveContent(name, content, mime){
+  try{ if(window.Android && Android.saveTextFile && Android.saveTextFile(name, content)) return 'native'; }catch(e){}
+  try{ if(window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.lc){ nativeSend({cmd:'saveFile', name:name, content:content}); return 'share'; } }catch(e){}
+  try{
+    if(isIOSWeb() && navigator.canShare){
+      var file=new File([content], name, {type:mime||'text/plain'});
+      if(navigator.canShare({files:[file]})){
+        navigator.share({files:[file], title:name}).catch(function(err){
+          if(err && err.name!=='AbortError'){ if(blobDownload(name, content, mime)) toast('Download started: '+name); }
+        });
+        return 'share';
+      }
+    }
+  }catch(e){}
+  return blobDownload(name, content, mime) ? 'download' : 'none';
+}
+
 var exportTab='md';
 function openExport(tab){
   exportTab=tab||'md';
@@ -396,54 +471,60 @@ function openExport(tab){
     '<button data-t="json" class="'+(exportTab==='json'?'on':'')+'">JSON backup</button>'+
     '<button data-t="import" class="'+(exportTab==='import'?'on':'')+'">Import</button></div>';
   if(exportTab==='import'){
-    html+='<textarea id="expta" class="exptext" placeholder="Paste a JSON backup here"></textarea></div>'+
-      '<div class="pf"><button id="impbtn">Load backup</button><div class="sp"></div><span class="msg">Replaces current data</span></div>';
+    html+='<textarea id="expta" class="exptext" placeholder="Paste a .md year map or a JSON backup here, or choose a file"></textarea></div>'+
+      '<div class="pf"><button id="pickbtn">Choose file</button><button id="impbtn">Import</button><input id="impfile" type="file" accept=".md,.markdown,.json,.txt,text/markdown,text/plain,application/json" style="display:none"><div class="sp"></div><span class="msg" id="emsg">.md replaces that year \u00b7 JSON replaces all</span></div>';
   } else {
     html+='<textarea id="expta" class="exptext" readonly>'+esc(content)+'</textarea></div>'+
-      '<div class="pf"><button id="copybtn">Copy</button><button id="savebtn">Save file</button><div class="sp"></div><span class="msg" id="emsg"></span></div>';
+      '<div class="pf"><button id="copybtn">Copy</button><button id="savebtn">'+(exportTab==='json'?'Download .json':'Download .md')+'</button><div class="sp"></div><span class="msg" id="emsg"></span></div>';
   }
   openPanel(html, true);
   panel.querySelectorAll('.tabs button').forEach(function(b){
     b.addEventListener('click', function(){ openExport(b.dataset.t); });
   });
   var ta=document.getElementById('expta');
+  var msg=document.getElementById('emsg');
   if(exportTab==='import'){
+    var f=document.getElementById('impfile');
+    document.getElementById('pickbtn').addEventListener('click', function(){ f.click(); });
+    f.addEventListener('change', function(){
+      var file=f.files && f.files[0]; if(!file) return;
+      var rd=new FileReader();
+      rd.onload=function(){ ta.value=String(rd.result||''); msg.textContent='File loaded: '+file.name; };
+      rd.onerror=function(){ toast('Could not read file'); };
+      rd.readAsText(file);
+    });
     document.getElementById('impbtn').addEventListener('click', function(){
       try{
-        var o=JSON.parse(ta.value);
-        if(!o || typeof o!=='object' || typeof o.years!=='object') throw new Error('bad');
-        S={years:o.years||{}, theme:o.theme||S.theme, orient:o.orient||S.orient};
-        save(); applyTheme(); layout(); paint(); closePanel(); toast('Backup loaded');
-      }catch(e){ toast('Not a valid backup'); }
+        var p=parseImport(ta.value);
+        if(p.type==='json'){
+          S={years:p.data.years||{}, theme:p.data.theme||S.theme, orient:p.data.orient||S.orient};
+          save(); applyTheme(); layout(); paint(); closePanel(); toast('Backup loaded');
+        } else {
+          var md=p.data, yd=Y(md.year);
+          yd.marks=md.marks;
+          if(md.note) yd.note=md.note;
+          state.year=md.year;
+          save(); paint(); closePanel(); toast('Imported '+md.year+' from Markdown');
+        }
+      }catch(e){ toast('Not a valid .md year map or JSON backup'); }
     });
     return;
   }
-  var msg=document.getElementById('emsg');
   document.getElementById('copybtn').addEventListener('click', function(){
     ta.focus(); ta.select(); ta.setSelectionRange(0, ta.value.length);
     var ok=false; try{ ok=document.execCommand('copy'); }catch(e){}
     if(ok){ msg.textContent='Copied'; toast('Copied to clipboard'); }
-    else if(navigator.clipboard){ navigator.clipboard.writeText(ta.value).then(function(){ toast('Copied to clipboard'); }, function(){ toast('Select and copy manually'); }); }
+    else if(navigator.clipboard){ navigator.clipboard.writeText(ta.value).then(function(){ msg.textContent='Copied'; toast('Copied to clipboard'); }, function(){ toast('Select and copy manually'); }); }
     else toast('Select and copy manually');
   });
   document.getElementById('savebtn').addEventListener('click', function(){
     var name = exportTab==='json' ? ('linear-calendar-'+y+'.backup.json') : ('year-map-'+y+'.md');
-    var ok=false;
-    try{ if(window.Android && Android.saveTextFile){ ok=Android.saveTextFile(name, ta.value); } }catch(e){}
-    if(!ok && window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.lc){
-      nativeSend({cmd:'saveFile', name:name, content:ta.value});
-      msg.textContent='Opened share sheet';
-      toast('Choose where to save');
-      return;
-    }
-    if(ok){ msg.textContent='Saved'; toast('Saved to Download/LinearCalendar/'+name); }
-    else {
-      try{
-        var blob=new Blob([ta.value],{type:'text/plain'});
-        var a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name; a.click();
-        toast('Download started');
-      }catch(e2){ toast('Could not save file'); }
-    }
+    var mime = exportTab==='json' ? 'application/json' : 'text/markdown';
+    var how=saveContent(name, ta.value, mime);
+    if(how==='native'){ msg.textContent='Saved'; toast('Saved to Download/LinearCalendar/'+name); }
+    else if(how==='share'){ msg.textContent='Choose where to save'; toast('Choose where to save'); }
+    else if(how==='download'){ msg.textContent='Download started'; toast('Downloading '+name); }
+    else toast('Could not save file');
   });
 }
 
@@ -476,7 +557,7 @@ window.lcBack = function(){
 };
 
 /* ---------- boot ---------- */
-if('serviceWorker' in navigator && location.protocol==='https:'){
+if('serviceWorker' in navigator && location.protocol==='https:' && !(window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.lc)){
   window.addEventListener('load', function(){ navigator.serviceWorker.register('sw.js').catch(function(){}); });
 }
 applyTheme();
