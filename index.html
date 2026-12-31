@@ -730,6 +730,21 @@ if('serviceWorker' in navigator && location.protocol==='https:' && !(window.webk
 applyTheme();
 buildGrid();
 paint();
+
+/* DEBUG-TEMP */
+var dbgEl=document.createElement('div');
+dbgEl.style.cssText='position:fixed;left:0;bottom:0;z-index:99;font:12px monospace;background:#000d;color:#0f0;padding:3px 6px;white-space:pre;pointer-events:none;max-width:100%';
+document.body.appendChild(dbgEl);
+function dbgUpd(t, after){
+  dbgEl.textContent=t+' | y='+state.year+' m='+state.month+' v='+state.view+(after?' (after)':'');
+}
+document.addEventListener('click', function(e){
+  var t=e.target, id=(t.id||t.className||t.tagName)+'';
+  dbgUpd('click '+id);
+  setTimeout(function(){ dbgUpd('click '+id, true); }, 60);
+}, true);
+window.addEventListener('error', function(e){ dbgUpd('ERR '+e.message+' L'+e.lineno); });
+/* END DEBUG-TEMP */
 })();
 </script>
 </body>
