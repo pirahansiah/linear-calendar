@@ -136,6 +136,18 @@ textarea{width:100%;resize:none;background:var(--bg);color:var(--ink);border:1px
 .entry textarea{height:56px;background:var(--bg)}
 .entry .ex{margin-left:auto;border:0;background:transparent;color:var(--muted);font-size:15px;padding:2px 6px}
 #addEntry{margin-bottom:4px}
+
+/* larger menus & buttons */
+header{gap:8px;padding:8px 12px}
+header button{font-size:28px;padding:10px 18px;border-radius:12px}
+#prevY,#nextY{font-size:30px;padding:8px 18px}
+#ylab{font-size:34px;min-width:92px}
+.mhead{gap:10px;padding:4px 0 8px}
+.mhead button{font-size:26px;padding:9px 20px;border-radius:12px}
+#mTitle{font-size:30px;min-width:240px}
+.x{font-size:28px;padding:6px 12px}
+.panel button{font-size:20px;padding:10px 16px;border-radius:10px}
+.pf .msg{font-size:15px}
 </style>
 </head>
 <body>
@@ -714,7 +726,7 @@ window.lcBack = function(){
 };
 
 /* ---------- boot ---------- */
-window.__LC_VER='lc-v7';
+window.__LC_VER='lc-v8';
 function checkForUpdate(){
   try{
     fetch('sw.js',{cache:'no-store'}).then(function(r){ return r.text(); }).then(function(t){
